@@ -206,3 +206,17 @@ grant execute on function public.create_school(text,text), public.join_school(te
 
 -- live updates for other staff
 alter publication supabase_realtime add table public.entries, public.labs, public.members, public.schools;
+
+-- ---------- one registration per school (added 2026-12-03) ----------
+-- "Kinzudi Secondary School", "KINZUDI SS" and "Shule ya Sekondari Kinzudi" all count as the same school.
+create or replace function public.school_key(n text) returns text
+language sql immutable set search_path = public as $$
+  select regexp_replace(
+           regexp_replace(lower(coalesce(n,'')), '\m(secondary|sekondari|school|schools|shule|ya|the|high|s\.s\.?|ss|sec)\M', ' ', 'g'),
+         '[^a-z0-9]', '', 'g')
+$$;
+alter table public.schools add column name_key text generated always as (public.school_key(name)) stored;
+create index schools_name_key_idx on public.schools(name_key);
+-- create_school (above) is replaced by a version that takes an advisory lock on the key and
+-- raises 'SCHOOL_EXISTS' when the name is already registered; see supabase migration
+-- "block_duplicate_school_names". A trigger (schools_name_guard) stops renaming a school to a taken name.
