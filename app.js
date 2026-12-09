@@ -110,6 +110,23 @@ function pendingScreen(){gate(`<div class="box"><h1>Waiting for approval</h1><p 
 /* Innovista Shule: on innovista-shule.vercel.app the app is served at /lab/ and already shares the Hub's sign-in
    (same supabase-js key). Signing out there signs out of every app on the Hub and returns to its home. */
 const ONHUB=/^\/lab(\/|$)/.test(location.pathname);
+/* Innovista Shule: a way back to the Hub's home. The installed app has no browser Back button, so when this app is
+   opened inside Innovista Shule it shows a small "Innovista Shule" button (bottom left) that returns home. */
+(function () {
+  if (!ONHUB) return;
+  var add = function () {
+    if (document.getElementById('shule-home')) return;
+    var a = document.createElement('a'); a.id = 'shule-home'; a.href = '/';
+    a.title = 'Rudi Innovista Shule (Back to Innovista Shule)'; a.setAttribute('aria-label', a.title);
+    var i = document.createElement('span'); i.setAttribute('aria-hidden', 'true'); i.textContent = '⌂'; i.style.fontSize = '18px';
+    var t = document.createElement('b'); t.textContent = 'Innovista Shule'; if (innerWidth < 600) t.style.display = 'none';
+    a.appendChild(i); a.appendChild(t);
+    a.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483000;display:flex;align-items:center;gap:6px;min-width:44px;height:44px;padding:0 14px;justify-content:center;border-radius:22px;background:#0e6b55;color:#fff;font:600 14px/1 system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.94';
+    document.body.appendChild(a);
+  };
+  if (document.body) add(); else addEventListener('DOMContentLoaded', add);
+})();
+
 async function signOut(){try{channel&&sb.removeChannel(channel)}catch(e){}channel=null;await sb.auth.signOut();ME=MEM=SCHOOL=null;S={set:{...DEF_SET},labs:[],data:{}};if(ONHUB){['subjectTeacherSystem_session_v1','srs-session-v1'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});location.href='/';return}signInScreen('in')}
 
 /* ---------- loading ---------- */

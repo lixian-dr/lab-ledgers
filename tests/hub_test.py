@@ -52,6 +52,8 @@ with sync_playwright() as pw:
     # 1. signed in on the Hub only: Lab Ledgers opens without its own sign-in, every file found under /lab/
     A, missing = page('lab', hub_session()); A.goto(BASE + '/lab/'); A.wait_for_timeout(2500)
     ok(not A.is_visible('#gPass'), 'Hub sign-in reused, no second sign-in')
+    ok(A.get_attribute('#shule-home', 'href') == '/' and A.is_visible('#shule-home'), 'inside Innovista Shule: a button back to its home')
+
     ok(not any('/auth/v1/token' in c for c in CALLS), 'no password sign-in was needed')
     ok(missing == [], 'every app file is found under /lab/ (missing: %s)' % missing)
     # 2. its offline helper stays inside /lab/ and keeps other apps' offline copies
@@ -68,6 +70,7 @@ with sync_playwright() as pw:
     # 4. on its own address the app works as before
     B, missing = page('own', hub_session()); B.goto(BASE + '/own/'); B.wait_for_timeout(2500)
     ok(missing == [], 'own address: every file found')
+    ok(B.query_selector('#shule-home') is None, 'own address: no Innovista Shule button')
     B.click('#gOut'); B.wait_for_timeout(1500)
     ok(B.url == BASE + '/own/' and B.is_visible('#gPass'), 'own address: sign-out stays in the app as before')
     b.close()
