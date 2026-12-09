@@ -105,7 +105,10 @@ function onboardScreen(){const nm=(ME.user_metadata&&ME.user_metadata.full_name)
 }
 function pendingScreen(){gate(`<div class="box"><h1>Waiting for approval</h1><p class="lede">Your request to join has been sent. Your school admin approves it in <b>Settings → Staff</b>. Then come back here.</p><div class="links"><button id="gRe">Check again</button><button id="gOut">Sign out</button><button id="gLeave">Cancel my request</button></div></div>`);
  $('#gRe').onclick=start;$('#gOut').onclick=signOut;$('#gLeave').onclick=async()=>{await sb.from('members').delete().eq('user_id',ME.id).eq('active',false);start()}}
-async function signOut(){try{channel&&sb.removeChannel(channel)}catch(e){}channel=null;await sb.auth.signOut();ME=MEM=SCHOOL=null;S={set:{...DEF_SET},labs:[],data:{}};signInScreen('in')}
+/* Innovista Shule: on innovista-shule.vercel.app the app is served at /lab/ and already shares the Hub's sign-in
+   (same supabase-js key). Signing out there signs out of every app on the Hub and returns to its home. */
+const ONHUB=/^\/lab(\/|$)/.test(location.pathname);
+async function signOut(){try{channel&&sb.removeChannel(channel)}catch(e){}channel=null;await sb.auth.signOut();ME=MEM=SCHOOL=null;S={set:{...DEF_SET},labs:[],data:{}};if(ONHUB){['subjectTeacherSystem_session_v1','srs-session-v1'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});location.href='/';return}signInScreen('in')}
 
 /* ---------- loading ---------- */
 const cacheKey = () => 'll.cache.' + (SCHOOL ? SCHOOL.id : '');
@@ -437,7 +440,7 @@ function readBook(wb){const found={};const warn=[];
   found[k]=out}
  return{found,warn}}
 function importDlg(){if(!canWrite())return;const dlg=$('#dlg');dlg.innerHTML=`<form method="dialog" id="imf"><div class="mh"><h2>Upload data</h2><button class="btn ghost sm" value="cancel" formnovalidate aria-label="Close">✕</button></div><div class="mb">
- <p style="margin-top:0">Rows go into <b>${esc(lab().name)}</b>. Use the Excel template (or a CSV saved from one of its sheets). <a href="/assets/Laboratory-ledgers-upload-template.xlsx" download>Download the template</a>.</p>
+ <p style="margin-top:0">Rows go into <b>${esc(lab().name)}</b>. Use the Excel template (or a CSV saved from one of its sheets). <a href="assets/Laboratory-ledgers-upload-template.xlsx" download>Download the template</a>.</p>
  <label class="f"><span class="note">Choose the filled template</span><input type="file" id="imFile" accept=".xlsx,.xls,.csv" style="min-height:44px"></label><div id="imRes" style="margin-top:14px"></div></div>
  <div class="mf"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn" value="replace" id="imRep" disabled>Replace existing</button><button class="btn pri" value="append" id="imApp" disabled>Add to ledgers</button></div></form>`;
  dlg.showModal();let res=null;
@@ -480,6 +483,6 @@ $('#jsonIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 $('#labSel').onchange=e=>{cur=e.target.value;lset('ll.cur',cur);flt.art='';render()};
 $('#bImport').onclick=importDlg;$('#bSettings').onclick=()=>settings();$('#bMe').onclick=()=>settings('me');
 sb.auth.onAuthStateChange((ev)=>{if(ev==='PASSWORD_RECOVERY'){recovering=true;newPasswordScreen()}if(ev==='SIGNED_IN'&&atSignIn&&!recovering)start()});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 start();
 })();

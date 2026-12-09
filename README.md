@@ -38,3 +38,9 @@ This makes the email-confirmation and password-reset links open the app.
 1. Create a Supabase project and run `supabase/schema.sql` in the SQL editor.
 2. Put the project URL and anon key at the top of `app.js` (`SB_URL`, `SB_KEY`).
 3. Deploy the folder to Vercel, Netlify or GitHub Pages.
+
+## Innovista Shule (one sign-in for all school apps)
+
+Laboratory Ledgers also opens at **https://innovista-shule.vercel.app/lab/**, where it shares one sign-in with the other Innovista Prime school apps (it already uses the same supabase-js session key). All its paths are relative so it works under `/lab/`; its offline helper stays inside its own folder and clears only its own old caches (`lab-ledgers-*`), so other apps' offline copies on the Hub are kept. Signing out there signs out of every app on the Hub. On the app's own address nothing changes.
+
+Test: `python3 tests/hub_test.py` (9 checks in a real browser; needs Playwright and supabase-js 2.45.4 — see the top of the file).
