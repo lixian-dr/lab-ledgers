@@ -53,6 +53,8 @@ const errText = e => (e && (e.message || e.error_description || e.msg)) || Strin
 const isNetErr = e => !navigator.onLine || /fetch|network|Load failed|timeout/i.test(errText(e));
 
 /* ---------- state ---------- */
+/* password rule set in Supabase (Authentication → Email): 8+ characters with letters and digits; sign-in still accepts older passwords */
+const weakPw=p=>p.length<8||!/[A-Za-z]/.test(p)||!/[0-9]/.test(p);
 const sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
 let ME = null, MEM = null, SCHOOL = null, MEMBERS = [];
 let S = {set:{...DEF_SET}, labs:[], data:{}};
@@ -75,7 +77,7 @@ function signInScreen(tab='in', note=''){atSignIn=true;
  <form id="gForm">
   ${tab==='up'?'<label>Full name<input id="gName" autocomplete="name" required></label>':''}
   <label>Email<input id="gEmail" type="email" autocomplete="email" required value="${esc(lget('ll.email')||'')}"></label>
-  ${tab!=='forgot'?`<label>Password<input id="gPass" type="password" minlength="6" autocomplete="${tab==='up'?'new-password':'current-password'}" required></label>`:''}
+  ${tab!=='forgot'?`<label>Password<input id="gPass" type="password" minlength="8" autocomplete="${tab==='up'?'new-password':'current-password'}" required></label>`:''}
   <button class="btn pri" id="gGo">${tab==='in'?'Sign in':tab==='up'?'Create account':'Send reset link'}</button>
  </form>
  <div class="links">${tab!=='in'?'<button data-t="in">I have an account — sign in</button>':''}${tab!=='up'?'<button data-t="up">New here? Create an account</button>':''}${tab!=='forgot'?'<button data-t="forgot">Forgot password?</button>':''}</div></div>`);
@@ -84,13 +86,13 @@ function signInScreen(tab='in', note=''){atSignIn=true;
   const email=$('#gEmail').value.trim();lset('ll.email',email);
   try{
    if(tab==='in'){const {error}=await sb.auth.signInWithPassword({email,password:$('#gPass').value});if(error)throw error}
-   else if(tab==='up'){const {data,error}=await sb.auth.signUp({email,password:$('#gPass').value,options:{data:{full_name:$('#gName').value.trim()},emailRedirectTo:location.origin}});if(error)throw error;
+   else if(tab==='up'){if(weakPw($('#gPass').value))throw new Error('The password must have at least 8 characters, including letters and numbers.');const {data,error}=await sb.auth.signUp({email,password:$('#gPass').value,options:{data:{full_name:$('#gName').value.trim()},emailRedirectTo:location.origin}});if(error)throw error;
      if(!data.session){signInScreen('in','Account created. Open the confirmation email we sent to '+email+', then sign in here.');return}}
    else{const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)throw error;signInScreen('in','If that email has an account, a reset link is on its way. Check your inbox (and spam).');return}
   }catch(ex){err.textContent=/Invalid login/i.test(errText(ex))?'Email or password is not correct.':/not confirmed/i.test(errText(ex))?'Please confirm your email first — open the link we emailed you.':errText(ex);err.classList.remove('hidden');go.disabled=false}};
 }
-function newPasswordScreen(){gate(`<div class="box"><h1>Choose a new password</h1><p class="msg err hidden" id="gErr"></p><form id="gForm"><label>New password<input id="gPass" type="password" minlength="6" autocomplete="new-password" required></label><button class="btn pri">Save password</button></form></div>`);
- $('#gForm').onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.updateUser({password:$('#gPass').value});if(error){const x=$('#gErr');x.textContent=errText(error);x.classList.remove('hidden');return}recovering=false;start()}}
+function newPasswordScreen(){gate(`<div class="box"><h1>Choose a new password</h1><p class="msg err hidden" id="gErr"></p><form id="gForm"><label>New password<input id="gPass" type="password" minlength="8" autocomplete="new-password" required></label><button class="btn pri">Save password</button></form></div>`);
+ $('#gForm').onsubmit=async e=>{e.preventDefault();if(weakPw($('#gPass').value)){const x=$('#gErr');x.textContent='The password must have at least 8 characters, including letters and numbers.';x.classList.remove('hidden');return}const {error}=await sb.auth.updateUser({password:$('#gPass').value});if(error){const x=$('#gErr');x.textContent=errText(error);x.classList.remove('hidden');return}recovering=false;start()}}
 function onboardScreen(){const nm=(ME.user_metadata&&ME.user_metadata.full_name)||'';
  gate(`<div class="box wide"><h1>Welcome${nm?', '+esc(nm.split(' ')[0]):''}</h1><p class="lede">Your account is ready. Join your school’s ledger book, or register your school if nobody has yet.</p><p class="msg err hidden" id="gErr"></p>
  <div class="two"><section><h2>Join my school</h2><p class="note"><b>For teachers and laboratory staff.</b> If your school already uses Laboratory Ledgers, ask your school admin for the school code (in Settings → Staff). The admin approves you and chooses your role.</p>
@@ -378,7 +380,7 @@ async function settings(tab,fresh){tab=tab||(isAdmin()?'school':'me');if(tab==='
   <div id="staffList">${others.map(m=>`<div class="staffrow"><div><b>${esc(m.full_name||'(no name)')}</b>${m.user_id===ME.id?' <span class="badge">you</span>':''}${m.active?'':' <span class="badge pend">waiting</span>'}<br><small class="note">${esc(m.email)}</small></div>
    <select data-role="${esc(m.user_id)}" aria-label="Role">${['admin','staff','viewer'].map(r=>`<option value="${r}"${m.role===r?' selected':''}>${r[0].toUpperCase()+r.slice(1)}</option>`).join('')}</select>
    <div style="display:flex;gap:6px;flex-wrap:wrap">${m.active?'':`<button type="button" class="btn sm pri" data-ok="${esc(m.user_id)}">Approve</button>`}${m.user_id===ME.id?'':`<button type="button" class="btn sm" data-off="${esc(m.user_id)}">${m.active?'Remove':'Decline'}</button>`}</div></div>`).join('')}</div>`}
- if(tab==='me')body=`<div class="f"><label class="full">Your full name<input id="m_name" value="${esc(MEM.full_name||'')}"></label><label class="full">Email<input value="${esc(ME.email)}" disabled></label><label class="full">New password (leave empty to keep)<input id="m_pass" type="password" minlength="6" autocomplete="new-password"></label></div>
+ if(tab==='me')body=`<div class="f"><label class="full">Your full name<input id="m_name" value="${esc(MEM.full_name||'')}"></label><label class="full">Email<input value="${esc(ME.email)}" disabled></label><label class="full">New password (leave empty to keep)<input id="m_pass" type="password" minlength="8" autocomplete="new-password"></label></div>
   <p class="note">You are <b>${esc(MEM.role)}</b> at ${esc(S.set.school)}.</p><button type="button" class="btn" id="mOut">Sign out</button>`;
  if(tab==='backup')body=`<p style="margin-top:0">Download every laboratory’s ledgers as one file to keep safe.${adm?' An admin can also restore from a backup file — this replaces the current ledgers.':''}</p><button type="button" class="btn" id="sBk">Download backup</button> ${adm?'<button type="button" class="btn ghost" id="sRs">Restore from backup</button>':''}`;
  const saves=['school','labs','me'].includes(tab);
@@ -413,7 +415,7 @@ async function settings(tab,fresh){tab=tab||(isAdmin()?'school':'me');if(tab==='
      if(l.id){const {error}=await sb.from('labs').update(row).eq('id',l.id);if(error)throw error}else{const {data,error}=await sb.from('labs').insert(row).select('id').single();if(error)throw error;l.id=data.id}}
     await refreshMeta()}
    if(tab==='me'){const nm=$('#m_name').value.trim();const {error}=await sb.rpc('set_my_name',{sid:SCHOOL.id,p_full_name:nm});if(error)throw error;MEM.full_name=nm;
-    const pw=$('#m_pass').value;if(pw){const r=await sb.auth.updateUser({password:pw});if(r.error)throw r.error;toast('Password changed.')}await refreshMeta()}
+    const pw=$('#m_pass').value;if(pw){if(weakPw(pw))throw new Error('The password must have at least 8 characters, including letters and numbers.');const r=await sb.auth.updateUser({password:pw});if(r.error)throw r.error;toast('Password changed.')}await refreshMeta()}
    cacheLocal();dlg.close();render();toast('Saved.')}
   catch(ex){fail(ex);e.submitter.disabled=false}}}
 
